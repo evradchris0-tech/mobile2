@@ -22,6 +22,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _passwordController.text,
     );
     setState(() => _loading = false);
+    
+    if (!mounted) return;
+    
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Invalid credentials')),
@@ -29,6 +32,13 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     // AuthViewModel updates user; main shows AppShell
+  }
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -46,7 +56,6 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 const SizedBox(height: 8),
-                // Logo placeholder - replace with your asset
                 SizedBox(
                   height: 120,
                   child: Center(
@@ -54,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Image.asset('assets/images/logo_1.png', height: 80),
-                        SizedBox(height: 8),
+                        const SizedBox(height: 8),
                       ],
                     ),
                   ),
@@ -74,7 +83,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 24),
 
-                // Username field label
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text('Enter your room number or Email', style: TextStyle(color: Colors.grey[800])),
@@ -159,7 +167,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Text(
                     'Accounts are created by the administrator.\nPlease contact the administrator to obtain your login details.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey[700], fontSize: 14, shadows: [const Shadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2))]),
+                    style: TextStyle(
+                      color: Colors.grey[700],
+                      fontSize: 14,
+                      shadows: const [
+                        Shadow(
+                          color: Colors.black12,
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
 

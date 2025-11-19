@@ -1,0 +1,144 @@
+image: cirrusci/flutter:3.24.5
+
+stages:
+  - versioning
+  - analyze
+  - build
+  - release
+
+variables:
+  LC_ALL: C.UTF-8
+  LANG: C.UTF-8
+  FLUTTER_HOME: "/usr/local/flutter"
+
+# ---------------------------
+# GLOBAL CACHE PERFORMANT
+# ---------------------------
+cache:
+  key: "${CI_COMMIT_REF_SLUG}"
+  policy: pull-push
+  paths:
+    - mobile-client/.pub-cache/
+    - mobile-client/.gradle/
+    - mobile-client/.dart_tool/
+    - mobile-client/build/
+
+# ---------------------------
+# GLOBAL BEFORE SCRIPT
+# ---------------------------
+.default_before_script:
+  before_script:
+    - cd mobile-client
+    - flutter --version
+    - flutter pub get
+
+# ---------------------------
+# 0. AUTO VERSIONING
+# ---------------------------
+auto_versioning:
+  stage: versioning
+  script:
+    - echo "Auto versioning..."
+    - export VERSION=$(git describe --tags --always)
+    - echo " Applying version: $VERSION"
+
+    # Updated pubspec.yaml
+    - sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
+
+    # Commit auto
+    - git config --global user.email "ci@gitlab.com"
+    - git config --global user.name "GitLab CI"
+    - git add pubspec.yaml
+    - git commit -m "ci: auto-bump version to $VERSION" || echo "No changes to commit."
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop"'
+
+# ---------------------------
+# 1. ANALYSE, FORMAT & TEST
+# ---------------------------
+analyze_and_test:
+  stage: analyze
+  extends: .default_before_script
+  needs: ["auto_versioning"]
+  script:
+    - echo "🔍 Running format..."
+    - flutter format --set-exit-if-changed .
+    - echo "🔍 Running analyzer..."
+    - flutter analyze --no-pub
+    - echo "🧪 Running tests..."
+    - flutter test --coverage
+  artifacts:
+    paths:
+      - mobile-client/coverage/
+    expire_in: 8 weeks
+    when: always
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+  allow_failure: false
+
+# ---------------------------
+# 2. BUILD DEBUG APK
+# ---------------------------
+build_debug_apk:
+  stage: build
+  extends: .default_before_script
+  needs: ["analyze_and_test"]
+  script:
+    - echo "🏗 Building debug APK..."
+    - flutter build apk --debug --no-pub
+  artifacts:
+    paths:
+      - mobile-client/build/app/outputs/flutter-apk/app-debug.apk
+    expire_in: 8 weeks
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+
+# ---------------------------
+# 3. RELEASE BUILD + DISTRIBUTION
+# ---------------------------
+release:
+  stage: release
+  extends: .default_before_script
+  needs: ["build_debug_apk"]
+  script:
+    - echo "🔐 Restoring keystore..."
+    - mkdir -p android/app
+    - base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > android/app/upload-keystore.jks
+
+    - |
+      cat > android/key.properties <<EOF
+      storePassword=$ANDROID_KEYSTORE_PASSWORD
+      keyPassword=$ANDROID_KEY_PASSWORD
+      keyAlias=$ANDROID_KEY_ALIAS
+      storeFile=upload-keystore.jks
+      EOF
+
+    - echo "🏗 Building release APK & AAB..."
+    - flutter build apk --release --no-pub
+    - flutter build appbundle --release --no-pub
+
+    - echo "📦 Installing Firebase CLI..."
+    - curl -sL https://firebase.tools | bash
+
+    - echo "✍ Generating release notes..."
+    - echo "Release built at $(date)" > release-notes.md
+
+    - echo "🚀 Shipping to Firebase testers..."
+    - firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+        --app "$FIREBASE_APP_ID" \
+        --release-notes-file release-notes.md \
+        --testers "$TESTERS_EMAILS"
+
+    - echo "📢 Sending Slack notification..."
+    - |
+      curl -X POST -H 'Content-type: application/json' --data "{
+        \"text\": \"🎉 *Nouvelle Release Flutter disponible !*\n📌 Commit: $CI_COMMIT_SHORT_SHA\n📦 Version: $(grep '^version:' pubspec.yaml | awk '{print $2}')\n🚀 Branche: $CI_COMMIT_REF_NAME\"
+      }" $SLACK_WEBHOOK_URL
+
+  artifacts:
+    paths:
+      - mobile-client/build/app/outputs/flutter-apk/app-release.apk
+      - mobile-client/build/app/outputs/bundle/release/app-release.aab
+    expire_in: 3 months
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop"'
