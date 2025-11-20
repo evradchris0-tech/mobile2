@@ -57,13 +57,13 @@ analyze_and_test:
   stage: analyze
   extends: .default_before_script
   needs: ["auto_versioning"]
-  script:
-    - echo "Running format..."
-    - flutter format --set-exit-if-changed .
-    - echo "Running analyzer..."
-    - flutter analyze --no-pub
-    - echo "Running tests..."
-    - flutter test --coverage
+  script: |
+    echo "Running format..."
+    flutter format --set-exit-if-changed .
+    echo "Running analyzer..."
+    flutter analyze --no-pub
+    echo "Running tests..."
+    flutter test --coverage
   artifacts:
     paths:
       - mobile-client/coverage/
@@ -80,9 +80,9 @@ build_debug_apk:
   stage: build
   extends: .default_before_script
   needs: ["analyze_and_test"]
-  script:
-    - echo "Building debug APK..."
-    - flutter build apk --debug --no-pub
+  script: |
+    echo "Building debug APK..."
+    flutter build apk --debug --no-pub
   artifacts:
     paths:
       - mobile-client/build/app/outputs/flutter-apk/app-debug.apk
@@ -97,31 +97,33 @@ release:
   stage: release
   extends: .default_before_script
   needs: ["build_debug_apk"]
-  script:
-    - echo "Restoring keystore..."
-    - mkdir -p android/app
-    - echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+  script: |
+    echo "Restoring keystore..."
+    mkdir -p android/app
+    echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
 
-    - echo "storePassword=$ANDROID_KEYSTORE_PASSWORD" > android/key.properties
-    - echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/key.properties
-    - echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/key.properties
-    - echo "storeFile=upload-keystore.jks" >> android/key.properties
+    echo "storePassword=$ANDROID_KEYSTORE_PASSWORD" > android/key.properties
+    echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/key.properties
+    echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/key.properties
+    echo "storeFile=upload-keystore.jks" >> android/key.properties
 
-    - echo "Building release APK & AAB..."
-    - flutter build apk --release --no-pub
-    - flutter build appbundle --release --no-pub
+    echo "Building release APK & AAB..."
+    flutter build apk --release --no-pub
+    flutter build appbundle --release --no-pub
 
-    - echo "Installing Firebase CLI..."
-    - curl -sL https://firebase.tools | bash
+    echo "Installing Firebase CLI..."
+    curl -sL https://firebase.tools | bash
 
-    - echo "Release built at $(date)" > release-notes.md
+    echo "Release built at $(date)" > release-notes.md
 
-    - echo "Distributing to Firebase..."
-    - firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk --app "$FIREBASE_APP_ID" --release-notes-file release-notes.md --testers "$TESTERS_EMAILS"
+    echo "Distributing to Firebase..."
+    firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk --app "$FIREBASE_APP_ID" --release-notes-file release-notes.md --testers "$TESTERS_EMAILS"
 
-    - echo "Sending Slack notification..."
-    - echo "{\"text\": \"🎉 Nouvelle Release Flutter ! Commit: $CI_COMMIT_SHORT_SHA Version: $(grep '^version:' pubspec.yaml | awk '{print $2}') Branche: $CI_COMMIT_REF_NAME\"}" > slack.json
-    - curl -X POST -H "Content-type: application/json" --data @slack.json "$SLACK_WEBHOOK_URL"
+    echo "Sending Slack notification..."
+    echo '{
+      "text": "🎉 Nouvelle Release Flutter ! Commit: '"$CI_COMMIT_SHORT_SHA"' Version: '"$(grep '^version:' pubspec.yaml | awk '{print $2}')"'" Branche: '"$CI_COMMIT_REF_NAME"'"
+    }' > slack.json
+    curl -X POST -H "Content-type: application/json" --data @slack.json "$SLACK_WEBHOOK_URL"
 
   artifacts:
     paths:
