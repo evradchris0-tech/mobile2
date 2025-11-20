@@ -18,17 +18,16 @@ cache:
   key: "${CI_COMMIT_REF_SLUG}"
   policy: pull-push
   paths:
-    - mobile-client/.pub-cache/
-    - mobile-client/.gradle/
-    - mobile-client/.dart_tool/
-    - mobile-client/build/
+    - .pub-cache/
+    - .gradle/
+    - .dart_tool/
+    - build/
 
 # ---------------------------
 # GLOBAL BEFORE SCRIPT
 # ---------------------------
 .default_before_script:
   before_script:
-    - cd mobile-client
     - flutter --version
     - flutter pub get
 
@@ -37,16 +36,15 @@ cache:
 # ---------------------------
 auto_versioning:
   stage: versioning
-  script: |
-    cd mobile-client
-    echo "Auto versioning..."
-    VERSION=$(git describe --tags --always)
-    echo "Applying version: $VERSION"
-    sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
-    git config --global user.email "ci@gitlab.com"
-    git config --global user.name "GitLab CI"
-    git add pubspec.yaml
-    git commit -m "ci: auto-bump version to $VERSION" || echo "No changes to commit."
+  script:
+    - echo "Auto versioning..."
+    - VERSION=$(git describe --tags --always)
+    - echo "Applying version: $VERSION"
+    - sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
+    - git config --global user.email "ci@gitlab.com"
+    - git config --global user.name "GitLab CI"
+    - git add pubspec.yaml
+    - git commit -m "ci: auto-bump version to $VERSION" || echo "No changes to commit."
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
 
@@ -68,7 +66,7 @@ analyze_and_test:
     flutter test --coverage
   artifacts:
     paths:
-      - mobile-client/coverage/
+      - coverage/
     expire_in: 13 weeks
     when: always
   rules:
@@ -87,7 +85,7 @@ build_debug_apk:
     flutter build apk --debug --no-pub
   artifacts:
     paths:
-      - mobile-client/build/app/outputs/flutter-apk/app-debug.apk
+      - build/app/outputs/flutter-apk/app-debug.apk
     expire_in: 13 weeks
   rules:
     - if: $CI_PIPELINE_SOURCE == "push"
@@ -132,8 +130,8 @@ release:
 
   artifacts:
     paths:
-      - mobile-client/build/app/outputs/flutter-apk/app-release.apk
-      - mobile-client/build/app/outputs/bundle/release/app-release.aab
+      - build/app/outputs/flutter-apk/app-release.apk
+      - build/app/outputs/bundle/release/app-release.aab
     expire_in: 3 months
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
