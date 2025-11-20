@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  gitlab-runner:
+    image: gitlab/gitlab-runner:latest
+    container_name: gitlab-runner-flutter
+    restart: always
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - gitlab-runner-config:/etc/gitlab-runner
+      - gitlab-runner-cache:/cache
+    environment:
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    networks:
+      - gitlab-runner-network
+
+volumes:
+  gitlab-runner-config:
+    driver: local
+  gitlab-runner-cache:
+    driver: local
+
+networks:
+  gitlab-runner-network:
+    driver: bridge
