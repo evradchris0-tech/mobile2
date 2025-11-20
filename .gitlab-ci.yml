@@ -37,16 +37,16 @@ cache:
 # ---------------------------
 auto_versioning:
   stage: versioning
-  script:
-    - cd mobile-client
-    - echo "Auto versioning..."
-    - VERSION=$(git describe --tags --always)
-    - echo "Applying version: $VERSION"
-    - sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
-    - git config --global user.email "ci@gitlab.com"
-    - git config --global user.name "GitLab CI"
-    - git add pubspec.yaml
-    - git commit -m "ci: auto-bump version to $VERSION" || echo "No changes to commit."
+  script: |
+    cd mobile-client
+    echo "Auto versioning..."
+    VERSION=$(git describe --tags --always)
+    echo "Applying version: $VERSION"
+    sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
+    git config --global user.email "ci@gitlab.com"
+    git config --global user.name "GitLab CI"
+    git add pubspec.yaml
+    git commit -m "ci: auto-bump version to $VERSION" || echo "No changes to commit."
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
 
@@ -117,13 +117,15 @@ release:
     echo "Release built at $(date)" > release-notes.md
 
     echo "Distributing to Firebase..."
-    firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk --app "$FIREBASE_APP_ID" --release-notes-file release-notes.md --testers "$TESTERS_EMAILS"
+    firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+      --app "$FIREBASE_APP_ID" \
+      --release-notes-file release-notes.md \
+      --testers "$TESTERS_EMAILS"
 
     echo "Sending Slack notification..."
-    echo '{
-      "text": "🎉 Nouvelle Release Flutter ! Commit: '"$CI_COMMIT_SHORT_SHA"' Version: '"$(grep '^version:' pubspec.yaml | awk '{print $2}')"'" Branche: '"$CI_COMMIT_REF_NAME"'"
-    }' > slack.json
-    curl -X POST -H "Content-type: application/json" --data @slack.json "$SLACK_WEBHOOK_URL"
+    SLACK_MESSAGE="{\"text\": \"🎉 Nouvelle Release Flutter ! Commit: $CI_COMMIT_SHORT_SHA Version: $(grep '^version:' pubspec.yaml | awk '{print $2}') Branche: $CI_COMMIT_REF_NAME\"}"
+    echo "$SLACK_MESSAGE" > slack.json
+    curl -X POST -H "Content-Type: application/json" --data @slack.json "$SLACK_WEBHOOK_URL"
 
   artifacts:
     paths:
