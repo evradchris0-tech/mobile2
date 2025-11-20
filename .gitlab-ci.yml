@@ -12,7 +12,7 @@ variables:
   FLUTTER_HOME: "/usr/local/flutter"
 
 # ---------------------------
-# GLOBAL CACHE PERFORMANT
+# GLOBAL CACHE
 # ---------------------------
 cache:
   key: "${CI_COMMIT_REF_SLUG}"
@@ -56,7 +56,9 @@ auto_versioning:
 analyze_and_test:
   stage: analyze
   extends: .default_before_script
-  needs: ["auto_versioning"]
+  needs:
+    - job: auto_versioning
+      optional: true
   script: |
     echo "Running format..."
     flutter format --set-exit-if-changed .
@@ -67,7 +69,7 @@ analyze_and_test:
   artifacts:
     paths:
       - mobile-client/coverage/
-    expire_in: 8 weeks
+    expire_in: 13 weeks
     when: always
   rules:
     - if: $CI_PIPELINE_SOURCE == "push"
@@ -86,7 +88,7 @@ build_debug_apk:
   artifacts:
     paths:
       - mobile-client/build/app/outputs/flutter-apk/app-debug.apk
-    expire_in: 8 weeks
+    expire_in: 13 weeks
   rules:
     - if: $CI_PIPELINE_SOURCE == "push"
 
@@ -123,9 +125,10 @@ release:
       --testers "$TESTERS_EMAILS"
 
     echo "Sending Slack notification..."
-    SLACK_MESSAGE="{\"text\": \"🎉 Nouvelle Release Flutter ! Commit: $CI_COMMIT_SHORT_SHA Version: $(grep '^version:' pubspec.yaml | awk '{print $2}') Branche: $CI_COMMIT_REF_NAME\"}"
-    echo "$SLACK_MESSAGE" > slack.json
-    curl -X POST -H "Content-Type: application/json" --data @slack.json "$SLACK_WEBHOOK_URL"
+    echo '{
+      "text": "🎉 Nouvelle Release Flutter ! Commit: '"$CI_COMMIT_SHORT_SHA"' Version: '"$(grep '^version:' pubspec.yaml | awk '{print $2}')"'" Branche: '"$CI_COMMIT_REF_NAME"'"
+    }' > slack.json
+    curl -X POST -H "Content-type: application/json" --data @slack.json "$SLACK_WEBHOOK_URL"
 
   artifacts:
     paths:
