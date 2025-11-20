@@ -120,9 +120,8 @@ release:
     - firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk --app "$FIREBASE_APP_ID" --release-notes-file release-notes.md --testers "$TESTERS_EMAILS"
 
     - echo "Sending Slack notification..."
-    - echo "🎉 Nouvelle Release Flutter ! Commit: $CI_COMMIT_SHORT_SHA Version: $(grep '^version:' pubspec.yaml | awk '{print $2}') Branche: $CI_COMMIT_REF_NAME" > slack.txt
-    - curl -X POST -H 'Content-type: application/json' --data "{\"text\": \"$(cat slack.txt)\"}" "$SLACK_WEBHOOK_URL"
-
+    - echo "{\"text\": \"🎉 Nouvelle Release Flutter ! Commit: $CI_COMMIT_SHORT_SHA Version: $(grep '^version:' pubspec.yaml | awk '{print $2}') Branche: $CI_COMMIT_REF_NAME\"}" > slack.json
+    - curl -X POST -H "Content-type: application/json" --data @slack.json "$SLACK_WEBHOOK_URL"
 
   artifacts:
     paths:
