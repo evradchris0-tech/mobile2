@@ -1,4 +1,4 @@
-image: cirrusci/flutter:3.24.5
+image: ghcr.io/cirruslabs/flutter:3.32.8
 
 stages:
   - versioning
